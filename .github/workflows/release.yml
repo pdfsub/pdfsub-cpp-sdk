@@ -1,0 +1,39 @@
+name: Release
+
+# Triggered on a v* tag push. Header-only library — this workflow just
+# verifies the CMake configure + compile-check passes against an
+# already-installed libpdfsub. Registry publishing (vcpkg + Conan) is a
+# separate manual process via PRs to the upstream package indices.
+#
+# No untrusted-input interpolations.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install libpdfsub (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libcurl4-openssl-dev libssl-dev libcjson-dev
+          git clone --depth 1 https://github.com/pdfsub/pdfsub-c-sdk /tmp/pdfsub-c-sdk
+          cmake -B /tmp/build -S /tmp/pdfsub-c-sdk
+          sudo cmake --build /tmp/build --target install
+      - name: Install libpdfsub (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          brew install curl openssl cjson
+          git clone --depth 1 https://github.com/pdfsub/pdfsub-c-sdk /tmp/pdfsub-c-sdk
+          cmake -B /tmp/build -S /tmp/pdfsub-c-sdk
+          sudo cmake --build /tmp/build --target install
+      - run: cmake -B build -S .
+      - run: cmake --build build --config Release
